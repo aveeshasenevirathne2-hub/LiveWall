@@ -86,8 +86,8 @@ enum AppInfo {
     static let name = "LiveWall"
     static let author = "Aveesha Senevirathne"
 
-    static let version: String =
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0"
+    // Keep this in sync with the release tag (for example v1.2.1) and the Version in Xcode
+    static let version = "1.2.1"
 
     static let githubOwner = "aveeshasenevirathne2-hub"
     static let githubRepo = "LiveWall"

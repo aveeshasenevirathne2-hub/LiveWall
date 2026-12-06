@@ -1,4 +1,3 @@
-
 import Foundation
 import Combine
 import AppKit
@@ -23,29 +22,29 @@ final class UpdateChecker: ObservableObject {
         let api = URL(string: "https://api.github.com/repos/\(AppInfo.githubOwner)/\(AppInfo.githubRepo)/releases/latest")!
         var request = URLRequest(url: api)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        request.setValue("LiveWall", forHTTPHeaderField: "User-Agent")
         request.timeoutInterval = 15
 
         Task {
             do {
                 let (data, response) = try await URLSession.shared.data(for: request)
                 guard let http = response as? HTTPURLResponse else {
-                    throw URLError(.badServerResponse)
-                }
-
-                if http.statusCode == 404 {
-                    state = .failed("No releases published yet.")
+                    state = .failed("No response from GitHub.")
                     return
                 }
-                guard http.statusCode == 200 else {
-                    throw URLError(.badServerResponse)
+
+                switch http.statusCode {
+                case 200:
+                    let release = try JSONDecoder().decode(Release.self, from: data)
+                    let latest = release.tagName.trimmingCharacters(in: CharacterSet(charactersIn: "vV "))
+                    state = isNewer(latest, than: AppInfo.version) ? .available(latest) : .upToDate
+                case 404:
+                    state = .failed("No releases published yet.")
+                default:
+                    state = .failed("GitHub returned status \(http.statusCode).")
                 }
-
-                let release = try JSONDecoder().decode(Release.self, from: data)
-                let latest = release.tagName.trimmingCharacters(in: CharacterSet(charactersIn: "vV "))
-
-                state = isNewer(latest, than: AppInfo.version) ? .available(latest) : .upToDate
             } catch {
-                state = .failed("Couldn't check for updates. Check your internet connection.")
+                state = .failed("Update check failed: \(error.localizedDescription)")
             }
         }
     }
