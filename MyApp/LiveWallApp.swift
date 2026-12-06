@@ -25,6 +25,7 @@ struct LiveWallApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         Task { @MainActor in
+            WallpaperManager.applyDockPolicy(WallpaperManager.shared.hideFromDock)
             WallpaperManager.shared.restoreLastVideo()
             OnboardingController.shared.showIfFirstLaunch()
         }
@@ -52,6 +53,8 @@ struct MenuBarMenu: View {
         Toggle("Mute", isOn: $manager.isMuted)
         Toggle("Power Saver (1080p)", isOn: $manager.powerSaver)
         Toggle("Launch at Login", isOn: $manager.launchAtLogin)
+        Toggle("Hide from Dock", isOn: $manager.hideFromDock)
+        Toggle("Restore Last Video on Launch", isOn: $manager.restoreOnLaunch)
 
         Divider()
 

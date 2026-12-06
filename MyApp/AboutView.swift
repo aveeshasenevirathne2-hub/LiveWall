@@ -8,16 +8,16 @@ struct AboutView: View {
         ZStack {
             MotionBackground()
 
-            GlassEffectContainer(spacing: 16) {
+            GlassGroup(spacing: 16) {
                 VStack(spacing: 18) {
                     header
                     updateCard
                     linksCard
                 }
                 .padding(24)
-                .glassEffect(
-                    .regular.tint(.white.opacity(0.05)),
-                    in: RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .glassCard(
+                    in: RoundedRectangle(cornerRadius: 28, style: .continuous),
+                    tint: .white.opacity(0.05)
                 )
                 .padding(14)
             }
@@ -56,7 +56,7 @@ struct AboutView: View {
                 Label("Check for Updates", systemImage: "arrow.triangle.2.circlepath")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.glass)
+            .glassButton()
             .controlSize(.large)
         }
     }
@@ -75,7 +75,7 @@ struct AboutView: View {
             Button("Download v\(version)") {
                 updater.openReleasePage()
             }
-            .buttonStyle(.glassProminent)
+            .glassProminentButton()
             .tint(.white)
             .foregroundStyle(.black)
             .controlSize(.large)
@@ -108,7 +108,7 @@ struct AboutView: View {
             Label(title, systemImage: icon)
                 .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.glass)
+        .glassButton()
         .controlSize(.large)
     }
 }

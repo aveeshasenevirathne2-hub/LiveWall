@@ -65,7 +65,7 @@ struct OnboardingView: View {
         ZStack {
             MotionBackground()
 
-            GlassEffectContainer(spacing: 16) {
+            GlassGroup(spacing: 16) {
                 VStack(spacing: 18) {
                     menuBarHint
                     stepCard
@@ -73,9 +73,9 @@ struct OnboardingView: View {
                     navButtons
                 }
                 .padding(24)
-                .glassEffect(
-                    .regular.tint(.white.opacity(0.05)),
-                    in: RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .glassCard(
+                    in: RoundedRectangle(cornerRadius: 28, style: .continuous),
+                    tint: .white.opacity(0.05)
                 )
                 .padding(14)
             }
@@ -109,7 +109,7 @@ struct OnboardingView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
-            .glassEffect(.regular, in: Capsule())
+            .glassCard(in: Capsule(), tint: .clear)
 
             Image(systemName: "arrow.up")
                 .font(.system(size: 14, weight: .bold))
@@ -160,7 +160,7 @@ struct OnboardingView: View {
                     step -= 1
                 }
             }
-            .buttonStyle(.glass)
+            .glassButton()
             .disabled(step == 0)
 
             Spacer()
@@ -175,7 +175,7 @@ struct OnboardingView: View {
                     }
                 }
             }
-            .buttonStyle(.glassProminent)
+            .glassProminentButton()
             .tint(.white)
             .foregroundStyle(.black)
         }

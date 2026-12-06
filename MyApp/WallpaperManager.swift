@@ -3,7 +3,6 @@ import Combine
 import AppKit
 import AVFoundation
 import ServiceManagement
-import UniformTypeIdentifiers
 
 @MainActor
 final class WallpaperManager: ObservableObject {
@@ -12,6 +11,9 @@ final class WallpaperManager: ObservableObject {
     private static let powerKey = "LiveWall.powerSaver"
     private static let pathKey = "LiveWall.lastVideoPath"
     private static let stillKey = "LiveWall.lastStillPath"
+    private static let dockKey = "LiveWall.hideFromDock"
+    private static let restoreKey = "LiveWall.restoreOnLaunch"
+    private static let volumeKey = "LiveWall.volume"
 
     @Published private(set) var videoURL: URL?
     @Published private(set) var isPlaying = true
@@ -21,6 +23,13 @@ final class WallpaperManager: ObservableObject {
 
     @Published var isMuted: Bool = true {
         didSet { player?.isMuted = isMuted }
+    }
+
+    @Published var volume: Float {
+        didSet {
+            UserDefaults.standard.set(volume, forKey: Self.volumeKey)
+            player?.volume = volume
+        }
     }
 
     @Published var launchAtLogin: Bool {
@@ -34,16 +43,36 @@ final class WallpaperManager: ObservableObject {
         }
     }
 
+    @Published var hideFromDock: Bool {
+        didSet {
+            UserDefaults.standard.set(hideFromDock, forKey: Self.dockKey)
+            Self.applyDockPolicy(hideFromDock)
+        }
+    }
+
+    @Published var restoreOnLaunch: Bool {
+        didSet { UserDefaults.standard.set(restoreOnLaunch, forKey: Self.restoreKey) }
+    }
+
     private var looper: AVPlayerLooper?
     private var windows: [WallpaperWindow] = []
     private var systemPaused = false
     private var watchdog: Timer?
 
     private init() {
+        let d = UserDefaults.standard
         launchAtLogin = SMAppService.mainApp.status == .enabled
-        powerSaver = UserDefaults.standard.object(forKey: Self.powerKey) as? Bool ?? true
+        powerSaver = d.object(forKey: Self.powerKey) as? Bool ?? true
+        hideFromDock = d.bool(forKey: Self.dockKey)
+        restoreOnLaunch = d.object(forKey: Self.restoreKey) as? Bool ?? true
+        volume = d.object(forKey: Self.volumeKey) as? Float ?? 0.5
         observeSystem()
         startWatchdog()
+    }
+
+    /// Hides the Dock icon (menu bar only) or shows it again.
+    static func applyDockPolicy(_ hide: Bool) {
+        NSApp.setActivationPolicy(hide ? .accessory : .regular)
     }
 
     // MARK: - Video
@@ -61,7 +90,6 @@ final class WallpaperManager: ObservableObject {
     }
 
     /// - Parameter updateStill: true only when the user picks a new video.
-    ///   Launch, Power Saver changes and automatic recovery skip the expensive still-frame work.
     func setVideo(_ url: URL, updateStill: Bool = true) {
         player?.pause()
         looper = nil
@@ -74,6 +102,7 @@ final class WallpaperManager: ObservableObject {
 
         let queue = AVQueuePlayer()
         queue.isMuted = isMuted
+        queue.volume = volume
         queue.allowsExternalPlayback = false
         queue.preventsDisplaySleepDuringVideoPlayback = false
         looper = AVPlayerLooper(player: queue, templateItem: item)
@@ -93,9 +122,15 @@ final class WallpaperManager: ObservableObject {
         updatePlayback()
     }
 
+    /// Reopens the last video chosen, if the option is on and the file still exists.
     func restoreLastVideo() {
-        guard let path = UserDefaults.standard.string(forKey: Self.pathKey),
-              FileManager.default.fileExists(atPath: path) else { return }
+        guard restoreOnLaunch else { return }
+        guard let path = UserDefaults.standard.string(forKey: Self.pathKey) else { return }
+
+        guard FileManager.default.fileExists(atPath: path) else {
+            lockScreenStatus = "Last video was moved or deleted. Choose it again."
+            return
+        }
         setVideo(URL(fileURLWithPath: path), updateStill: false)
     }
 
@@ -124,8 +159,6 @@ final class WallpaperManager: ObservableObject {
         return NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
     }
 
-    /// Saves one full-resolution still frame, deletes the previous one,
-    /// and sets it as the desktop picture on every screen.
     private func updateLockScreenImage(from url: URL) {
         guard let cgImage = extractFrame(from: url, maxSize: nil) else {
             lockScreenStatus = "Could not read a frame from this video"
@@ -137,12 +170,10 @@ final class WallpaperManager: ObservableObject {
             .appendingPathComponent("LiveWall", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
-        // Remove the previous still so old images don't pile up on disk
         if let old = UserDefaults.standard.string(forKey: Self.stillKey) {
             try? FileManager.default.removeItem(atPath: old)
         }
 
-        // A new file name forces macOS to refresh its cached lock screen image
         let stamp = Int(Date().timeIntervalSince1970)
         let fileURL = folder.appendingPathComponent("lockscreen-\(stamp).jpg")
 
@@ -182,8 +213,6 @@ final class WallpaperManager: ObservableObject {
         updatePlayback()
     }
 
-    /// The wallpaper is visible if there are no windows yet, or if any window
-    /// is not covered by other windows or a full-screen app.
     private var desktopIsVisible: Bool {
         windows.isEmpty || windows.contains { $0.occlusionState.contains(.visible) }
     }
@@ -239,7 +268,6 @@ final class WallpaperManager: ObservableObject {
             window.contentView = PlayerView(player: player)
             window.keepOnDesktop()
 
-            // Pause or resume decoding when this desktop gets covered or uncovered
             NotificationCenter.default.addObserver(
                 forName: NSWindow.didChangeOcclusionStateNotification,
                 object: window, queue: .main
@@ -274,7 +302,6 @@ final class WallpaperManager: ObservableObject {
 
         let workspace = NSWorkspace.shared.notificationCenter
 
-        // When you switch apps, keep the wallpaper behind everything
         workspace.addObserver(forName: NSWorkspace.didActivateApplicationNotification,
                               object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in

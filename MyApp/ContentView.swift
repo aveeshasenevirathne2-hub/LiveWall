@@ -17,8 +17,8 @@ struct ContentView: View {
         ZStack {
             MotionBackground()
 
-            GlassEffectContainer(spacing: 18) {
-                VStack(spacing: 18) {
+            GlassGroup(spacing: 18) {
+                VStack(spacing: 16) {
                     header
                     previewCard
                     controls
@@ -28,14 +28,14 @@ struct ContentView: View {
                 }
                 .padding(24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .glassEffect(
-                    .regular.tint(.white.opacity(0.04)),
-                    in: RoundedRectangle(cornerRadius: 32, style: .continuous)
+                .glassCard(
+                    in: RoundedRectangle(cornerRadius: 32, style: .continuous),
+                    tint: .white.opacity(0.04)
                 )
                 .padding(10)
             }
         }
-        .frame(width: 460, height: 760)
+        .frame(width: 460, height: 880)
         .preferredColorScheme(.dark)
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted, perform: handleDrop)
         .onAppear { autoCheckForUpdates() }
@@ -72,10 +72,10 @@ struct ContentView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .glassEffect(.regular.interactive(), in: Capsule())
+        .glassCard(in: Capsule(), tint: .clear)
     }
 
-    // MARK: Preview (still frame, so the preview never decodes video)
+    // MARK: Preview
 
     private var previewCard: some View {
         ZStack {
@@ -98,11 +98,11 @@ struct ContentView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 190)
+        .frame(height: 180)
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .glassEffect(
-            .regular.tint(.white.opacity(isDropTargeted ? 0.15 : 0.06)),
-            in: RoundedRectangle(cornerRadius: 26, style: .continuous)
+        .glassCard(
+            in: RoundedRectangle(cornerRadius: 26, style: .continuous),
+            tint: .white.opacity(isDropTargeted ? 0.15 : 0.06)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 26, style: .continuous)
@@ -116,7 +116,7 @@ struct ContentView: View {
     // MARK: Controls
 
     private var controls: some View {
-        GlassEffectContainer(spacing: 14) {
+        GlassGroup(spacing: 14) {
             HStack(spacing: 12) {
                 Button {
                     manager.chooseVideo()
@@ -124,7 +124,7 @@ struct ContentView: View {
                     Label("Choose Video", systemImage: "folder")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.glassProminent)
+                .glassProminentButton()
                 .controlSize(.large)
                 .tint(.white)
                 .foregroundStyle(.black)
@@ -135,7 +135,7 @@ struct ContentView: View {
                     Image(systemName: manager.isPlaying ? "pause.fill" : "play.fill")
                         .frame(width: 22)
                 }
-                .buttonStyle(.glass)
+                .glassButton()
                 .controlSize(.large)
 
                 Button {
@@ -144,7 +144,7 @@ struct ContentView: View {
                     Image(systemName: manager.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
                         .frame(width: 22)
                 }
-                .buttonStyle(.glass)
+                .glassButton()
                 .controlSize(.large)
             }
         }
@@ -167,6 +167,29 @@ struct ContentView: View {
             }
             .toggleStyle(.switch)
             .tint(.white)
+
+            Toggle(isOn: $manager.hideFromDock) {
+                Label("Hide from Dock (menu bar only)", systemImage: "dock.rectangle")
+                    .foregroundStyle(.white)
+            }
+            .toggleStyle(.switch)
+            .tint(.white)
+
+            Toggle(isOn: $manager.restoreOnLaunch) {
+                Label("Restore last video on launch", systemImage: "arrow.counterclockwise")
+                    .foregroundStyle(.white)
+            }
+            .toggleStyle(.switch)
+            .tint(.white)
+
+            HStack(spacing: 10) {
+                Image(systemName: "speaker.wave.1.fill")
+                    .foregroundStyle(.white)
+                Slider(value: $manager.volume, in: 0...1)
+                    .tint(.white)
+                Image(systemName: "speaker.wave.3.fill")
+                    .foregroundStyle(.white)
+            }
 
             Divider().overlay(Color.white.opacity(0.2))
 
@@ -202,24 +225,24 @@ struct ContentView: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(
-            .regular.tint(.white.opacity(0.05)),
-            in: RoundedRectangle(cornerRadius: 26, style: .continuous)
+        .glassCard(
+            in: RoundedRectangle(cornerRadius: 26, style: .continuous),
+            tint: .white.opacity(0.05)
         )
     }
 
-    // MARK: Footer (About and updates)
+    // MARK: Footer
 
     private var footer: some View {
         HStack(spacing: 10) {
-            GlassEffectContainer(spacing: 10) {
+            GlassGroup(spacing: 10) {
                 HStack(spacing: 10) {
                     Button {
                         showAbout()
                     } label: {
                         Label("About", systemImage: "info.circle")
                     }
-                    .buttonStyle(.glass)
+                    .glassButton()
                     .controlSize(.regular)
 
                     Button {
@@ -228,7 +251,7 @@ struct ContentView: View {
                     } label: {
                         Label("Check for Updates", systemImage: "arrow.triangle.2.circlepath")
                     }
-                    .buttonStyle(.glass)
+                    .glassButton()
                     .controlSize(.regular)
                 }
             }
@@ -246,7 +269,7 @@ struct ContentView: View {
             Button("v\(version) available") {
                 updater.openReleasePage()
             }
-            .buttonStyle(.glass)
+            .glassButton()
             .controlSize(.regular)
             .font(.caption.weight(.semibold))
         case .checking:
@@ -255,7 +278,7 @@ struct ContentView: View {
                 .foregroundStyle(Color.dimWhite)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
-                .glassEffect(.regular, in: Capsule())
+                .glassCard(in: Capsule(), tint: .clear)
         default:
             EmptyView()
         }
@@ -266,7 +289,6 @@ struct ContentView: View {
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    // Checks GitHub for a new release at most once every 24 hours
     private func autoCheckForUpdates() {
         let key = "LiveWall.lastUpdateCheck"
         let last = UserDefaults.standard.double(forKey: key)
@@ -294,7 +316,7 @@ struct ContentView: View {
     }
 }
 
-// MARK: - Background (black, white glows, drifting dots)
+// MARK: - Background
 
 struct MotionBackground: View {
     var body: some View {
